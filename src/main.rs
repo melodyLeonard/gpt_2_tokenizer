@@ -1,29 +1,100 @@
 mod tokenizer;
+pub mod transformer;
 
+use std::fs;
+use std::io::{self, Write};
+use std::time::Instant;
 use tokenizer::BPETokenizer;
 
-fn main() {
-    let training_data = "To be or not to be, that is the question. Romeo and Juliet.";
+use candle_core::{DType, Device};
+use candle_nn::{VarBuilder, VarMap};
+use transformer::{Config, GPTModel, train::Dataset, train::train_loop, generate::generate};
+
+fn main() -> candle_core::Result<()> {
+    let file_path = "shakespeare.txt";
+    
+    println!("------- Phase 1: Loading Dataset -------");
+    let training_data = match fs::read_to_string(file_path) {
+        Ok(data) => data,
+        Err(_) => {
+            println!("Could not load {}. Please ensure it is downloaded.", file_path);
+            return Ok(());
+        }
+    };
+    println!("Loaded {} bytes of text.", training_data.len());
 
     let mut tokenizer = BPETokenizer::new();
+    let target_vocab_size = 5000;
+    println!("------- Training Tokenizer (Vocab Size: {}) -------", target_vocab_size);
+    tokenizer.train(&training_data, target_vocab_size);
+    println!("Tokenizer training complete.");
 
-    println!("------- Training Tokenizer -------");
+    println!("\n------- Phase 2: Training Tiny Transformer -------");
+    let all_tokens = tokenizer.encode(&training_data);
+    println!("Total tokens in corpus: {}", all_tokens.len());
+    
+    let device = Device::new_metal(0).unwrap_or(Device::Cpu);
+    let seq_len = 256;
+    let dataset = Dataset::new(all_tokens, seq_len);
 
-    tokenizer.train(training_data, 270);
+    let mut config = Config::default();
+    config.vocab_size = target_vocab_size;
+    config.hidden_size = 384;
+    config.intermediate_size = 1536;
+    config.num_hidden_layers = 6;
+    config.num_attention_heads = 6;
+    config.num_key_value_heads = 6;
+    config.max_seq_len = 512;
 
-    println!(
-        "Training complete. Vocabulary size is now: {}\n",
-        tokenizer.vocab.len()
-    );
+    let mut varmap = VarMap::new();
+    
+    // Attempt to load existing weights to resume training or start chatting
+    if std::path::Path::new("shakespeare_model.safetensors").exists() {
+        println!("Found existing model weights, loading them...");
+        varmap.load("shakespeare_model.safetensors").ok();
+    }
+    
+    let vb = VarBuilder::from_varmap(&varmap, DType::F32, &device);
+    let model = GPTModel::new(&config, vb)?;
 
-    let test_text = "To be";
-    println!("------ Testing Encoding ------");
-    println!("Original Text: '{}'", test_text);
+    // Train for 5000 epochs to learn grammar
+    let epochs = 5000;
+    let batch_size = 32;
+    train_loop(&model, &mut varmap, &dataset, epochs, batch_size, &device)?;
+    println!("Transformer training complete.");
 
-    let encoded_ids = tokenizer.encode(test_text);
-    println!("Encoded Token IDs: {:?}", encoded_ids);
+    println!("\n------- Phase 3: Interactive Shakespeare Chat -------");
+    println!("Type your message and press Enter to chat. Type 'quit' to exit.");
+    
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
 
-    println!("\n------ Testing Decoding -----");
-    let decoded_text = tokenizer.decode(&encoded_ids);
-    println!("Decoded Text: '{}'", decoded_text);
+    loop {
+        print!("> ");
+        stdout.flush().unwrap();
+        
+        let mut input = String::new();
+        stdin.read_line(&mut input).unwrap();
+        let input = input.trim();
+        
+        if input.eq_ignore_ascii_case("quit") {
+            break;
+        }
+        if input.is_empty() {
+            continue;
+        }
+
+        let input_tokens = tokenizer.encode(input);
+        
+        let start_gen = Instant::now();
+        let generated_tokens = generate(&model, &input_tokens, 30, 0.8, &device)?;
+        let gen_duration = start_gen.elapsed();
+        
+        let output_text = tokenizer.decode(&generated_tokens);
+        
+        println!("Shakespeare: {}", output_text);
+        println!("(Generated in {:.2?})\n", gen_duration);
+    }
+
+    Ok(())
 }
