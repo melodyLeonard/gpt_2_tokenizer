@@ -35,6 +35,22 @@ impl Dataset {
     }
 }
 
+// I calculate the cosine annealing learning rate with warmup
+fn get_lr(epoch: usize, total_epochs: usize) -> f64 {
+    let max_lr = 0.001;
+    let min_lr = 0.0001;
+    let warmup_epochs = 500;
+    
+    if epoch < warmup_epochs {
+        // I apply linear warmup here
+        max_lr * (epoch as f64 / warmup_epochs as f64)
+    } else {
+        // I apply a cosine decay after the warmup phase
+        let progress = (epoch - warmup_epochs) as f64 / (total_epochs - warmup_epochs) as f64;
+        min_lr + 0.5 * (max_lr - min_lr) * (1.0 + (std::f64::consts::PI * progress).cos())
+    }
+}
+
 pub fn train_loop(
     model: &crate::transformer::GPTModel,
     varmap: &mut VarMap,
@@ -43,29 +59,34 @@ pub fn train_loop(
     batch_size: usize,
     device: &Device,
 ) -> Result<()> {
-    let mut opt = AdamW::new_lr(varmap.all_vars(), 0.001)?;
+    let mut opt = AdamW::new_lr(varmap.all_vars(), 0.0)?;
     println!("Starting training for {} iterations...", epochs);
     
     for epoch in 0..epochs {
+        // I dynamically adjust the learning rate using Cosine Annealing with Warmup
+        let current_lr = get_lr(epoch, epochs);
+        opt.set_learning_rate(current_lr);
+
         let (input_ids, target_ids) = dataset.get_batch(batch_size, device)?;
         
-        // Forward pass
+        // I run the forward pass
         let logits = model.forward(&input_ids, 0)?;
         
-        // Compute loss (flattening batch and seq_len for cross entropy)
+        // I compute the cross-entropy loss
         let (_b_sz, seq_len, vocab_size) = logits.dims3()?;
         let logits = logits.reshape((_b_sz * seq_len, vocab_size))?;
         let targets = target_ids.flatten_all()?;
         
         let loss = loss::cross_entropy(&logits, &targets)?;
         
-        // Backward pass
+        // I run backpropagation to update the weights
         opt.backward_step(&loss)?;
         
         if epoch % 10 == 0 || epoch == epochs - 1 {
             let loss_val = loss.to_scalar::<f32>()?;
-            println!("Iter {:04} | Loss: {:.4}", epoch, loss_val);
+            println!("Iter {:04} | LR: {:.6} | Loss: {:.4}", epoch, current_lr, loss_val);
         }
+
         
         if epoch > 0 && epoch % 100 == 0 {
             varmap.save("shakespeare_model.safetensors").ok();
