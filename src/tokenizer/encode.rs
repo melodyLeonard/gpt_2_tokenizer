@@ -5,6 +5,7 @@ pub fn encode(
     text: &str,
     vocab: &Vocab,
     merges: &FxHashMap<(TokenID, TokenID), TokenID>,
+    special_tokens: &FxHashMap<String, TokenID>,
     pattern: &fancy_regex::Regex,
     unk_token: Option<TokenID>,
 ) -> Vec<TokenID> {
@@ -17,6 +18,11 @@ pub fn encode(
         .collect();
 
     for chunk in chunks {
+        if let Some(&special_id) = special_tokens.get(chunk) {
+            all_tokens.push(special_id);
+            continue;
+        }
+
         // 2. Initial encoding: Convert string to list of byte IDs using the vocabulary
         let mut tokens: Vec<TokenID> = chunk
             .as_bytes()

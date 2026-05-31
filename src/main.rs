@@ -8,7 +8,14 @@ use tokenizer::BPETokenizer;
 
 use candle_core::{DType, Device};
 use candle_nn::{VarBuilder, VarMap};
-use transformer::{Config, GPTModel, train::Dataset, train::train_loop, generate::generate};
+use transformer::{
+    generate::generate,
+    sft_dataset::SFTDataset,
+    sft_train::sft_train_loop,
+    train::Dataset,
+    train::train_loop,
+    Config, GPTModel,
+};
 
 fn main() -> candle_core::Result<()> {
     let file_path = "shakespeare.txt";
@@ -38,6 +45,7 @@ fn main() -> candle_core::Result<()> {
     let target_vocab_size = 5000;
     println!("------- Training Tokenizer (Vocab Size: {}) -------", target_vocab_size);
     tokenizer.train(&training_data, target_vocab_size);
+    tokenizer.register_special_tokens(&["<|user|>", "<|assistant|>", "<|end|>"]);
     println!("Tokenizer training complete.");
 
     println!("\n------- Phase 2: Training Tiny Transformer -------");
@@ -72,9 +80,20 @@ fn main() -> candle_core::Result<()> {
     let epochs = 5000;
     let batch_size = 32;
     train_loop(&model, &mut varmap, &dataset, epochs, batch_size, &device)?;
-    println!("Transformer training complete.");
+    println!("Transformer pre-training complete.");
 
-    println!("\n------- Phase 3: Interactive Shakespeare Chat -------");
+    println!("\n------- Phase 3: Supervised Fine-Tuning (SFT) -------");
+    if std::path::Path::new("sft_data.json").exists() {
+        let sft_dataset = SFTDataset::new("sft_data.json", &tokenizer, seq_len);
+        let sft_epochs = 1000;
+        let sft_batch_size = 4;
+        sft_train_loop(&model, &mut varmap, &sft_dataset, sft_epochs, sft_batch_size, &device)?;
+        println!("SFT complete.");
+    } else {
+        println!("sft_data.json not found, skipping SFT phase.");
+    }
+
+    println!("\n------- Phase 4: Interactive Assistant Chat -------");
     println!("Type your message and press Enter to chat. Type 'quit' to exit.");
     
     let stdin = io::stdin();
@@ -95,7 +114,8 @@ fn main() -> candle_core::Result<()> {
             continue;
         }
 
-        let input_tokens = tokenizer.encode(input);
+        let formatted_input = format!("<|user|>{}<|end|><|assistant|>", input);
+        let input_tokens = tokenizer.encode(&formatted_input);
         
         let start_gen = Instant::now();
         let generated_tokens = generate(&model, &input_tokens, 30, 0.8, &device)?;
