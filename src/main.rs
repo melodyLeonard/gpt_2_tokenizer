@@ -59,7 +59,7 @@ fn main() -> candle_core::Result<()> {
 
     let mut varmap = VarMap::new();
     
-    // Attempt to load existing weights to resume training or start chatting
+    // I attempt to load existing weights to resume training or start chatting
     if std::path::Path::new("shakespeare_model.safetensors").exists() {
         println!("Found existing model weights, loading them...");
         varmap.load("shakespeare_model.safetensors").ok();
@@ -68,7 +68,7 @@ fn main() -> candle_core::Result<()> {
     let vb = VarBuilder::from_varmap(&varmap, DType::F32, &device);
     let model = GPTModel::new(&config, vb)?;
 
-    // Train for 5000 epochs to learn grammar
+    // I train for 5000 epochs to learn grammar
     let epochs = 5000;
     let batch_size = 32;
     train_loop(&model, &mut varmap, &dataset, epochs, batch_size, &device)?;
