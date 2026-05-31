@@ -126,8 +126,8 @@ impl GPTModel {
                 }
             }
             None => {
-                let mut dummy_cache = None;
                 for block in &self.blocks {
+                    let mut dummy_cache = None;
                     x = block.forward(&x, &self.rope, seqlen_offset, mask.as_ref(), &mut dummy_cache)?;
                 }
             }
