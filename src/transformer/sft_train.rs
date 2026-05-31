@@ -37,7 +37,7 @@ pub fn sft_train_loop(
         let (input_ids, target_ids, _masks) = dataset.get_batch(batch_size, device)?;
         
         // Run the forward pass
-        let logits = model.forward(&input_ids, 0)?;
+        let logits = model.forward(&input_ids, 0, None)?;
         
         // Compute the cross-entropy loss
         let (_b_sz, seq_len, vocab_size) = logits.dims3()?;

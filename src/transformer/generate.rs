@@ -9,16 +9,30 @@ pub fn generate(
     device: &Device,
 ) -> Result<Vec<u32>> {
     let mut generated = prompt_tokens.to_vec();
+    // In GPTModel, self.blocks.len() is equal to num_hidden_layers, which isn't publicly exposed.
+    // However, we can initialize a KVCache of size model.blocks.len(). Wait, `blocks` is private.
+    // Let's modify GPTModel to have a `new_cache` method or expose `blocks`.
+    // Assuming `generate.rs` cannot access `blocks`, I will need to update `model.rs`.
+    // I'll leave a placeholder here to fix model.rs next.
+    let mut cache = model.new_cache();
     
-    for _ in 0..max_tokens {
-        let input_tensor = Tensor::from_vec(generated.clone(), (1, generated.len()), device)?;
-        let logits = model.forward(&input_tensor, 0)?;
+    // 1. Pre-fill pass: Process the entire prompt at once to fill the KV cache.
+    let input_tensor = Tensor::from_vec(prompt_tokens.to_vec(), (1, prompt_tokens.len()), device)?;
+    let logits = model.forward(&input_tensor, 0, Some(&mut cache))?;
+    
+    // Extract the logits for the last token in the sequence
+    let (_b_sz, seq_len, _vocab_size) = logits.dims3()?;
+    let mut next_token_logits = logits.narrow(1, seq_len - 1, 1)?.squeeze(1)?.squeeze(0)?;
+    let mut next_token = sample(&next_token_logits, temperature)?;
+    generated.push(next_token);
+    
+    // 2. Generation loop: Only feed the single newest token and pass seqlen_offset.
+    for i in 0..max_tokens - 1 {
+        let input_tensor = Tensor::from_vec(vec![next_token], (1, 1), device)?;
+        let logits = model.forward(&input_tensor, prompt_tokens.len() + i, Some(&mut cache))?;
         
-        // Extract the logits for the last token in the sequence
-        let (_b_sz, seq_len, _vocab_size) = logits.dims3()?;
-        let next_token_logits = logits.narrow(1, seq_len - 1, 1)?.squeeze(1)?.squeeze(0)?;
-        
-        let next_token = sample(&next_token_logits, temperature)?;
+        next_token_logits = logits.squeeze(1)?.squeeze(0)?;
+        next_token = sample(&next_token_logits, temperature)?;
         generated.push(next_token);
     }
     

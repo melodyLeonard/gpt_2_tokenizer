@@ -12,6 +12,19 @@ pub struct TransformerBlock {
     mlp_norm: RmsNorm,
 }
 
+#[derive(Debug, Clone)]
+pub struct KVCache {
+    pub blocks: Vec<Option<(Tensor, Tensor)>>,
+}
+
+impl KVCache {
+    pub fn new(num_hidden_layers: usize) -> Self {
+        Self {
+            blocks: vec![None; num_hidden_layers],
+        }
+    }
+}
+
 impl TransformerBlock {
     pub fn new(cfg: &Config, vb: VarBuilder) -> Result<Self> {
         let attention = Attention::new(cfg, vb.pp("attn"))?;
@@ -33,10 +46,11 @@ impl TransformerBlock {
         rope: &RoPE,
         seqlen_offset: usize,
         mask: Option<&Tensor>,
+        cache: &mut Option<(Tensor, Tensor)>,
     ) -> Result<Tensor> {
         let residual = x;
         let x = self.attention_norm.forward(x)?;
-        let x = self.attention.forward(&x, rope, seqlen_offset, mask)?;
+        let x = self.attention.forward(&x, rope, seqlen_offset, mask, cache)?;
         let x = (x + residual)?;
 
         let residual = &x;
@@ -95,7 +109,7 @@ impl GPTModel {
         Tensor::from_vec(mask, (seq_len, seq_len), &self.device)
     }
 
-    pub fn forward(&self, input_ids: &Tensor, seqlen_offset: usize) -> Result<Tensor> {
+    pub fn forward(&self, input_ids: &Tensor, seqlen_offset: usize, cache: Option<&mut KVCache>) -> Result<Tensor> {
         let (_b_sz, seq_len) = input_ids.dims2()?;
         let mask = if seq_len <= 1 {
             None
@@ -105,11 +119,25 @@ impl GPTModel {
 
         let mut x = self.embed.forward(input_ids)?;
 
-        for block in &self.blocks {
-            x = block.forward(&x, &self.rope, seqlen_offset, mask.as_ref())?;
+        match cache {
+            Some(c) => {
+                for (i, block) in self.blocks.iter().enumerate() {
+                    x = block.forward(&x, &self.rope, seqlen_offset, mask.as_ref(), &mut c.blocks[i])?;
+                }
+            }
+            None => {
+                let mut dummy_cache = None;
+                for block in &self.blocks {
+                    x = block.forward(&x, &self.rope, seqlen_offset, mask.as_ref(), &mut dummy_cache)?;
+                }
+            }
         }
 
         let x = self.norm.forward(&x)?;
         self.lm_head.forward(&x)
+    }
+
+    pub fn new_cache(&self) -> KVCache {
+        KVCache::new(self.blocks.len())
     }
 }

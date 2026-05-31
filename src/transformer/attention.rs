@@ -54,6 +54,7 @@ impl Attention {
         rope: &RoPE,
         seqlen_offset: usize,
         mask: Option<&Tensor>,
+        cache: &mut Option<(Tensor, Tensor)>,
     ) -> Result<Tensor> {
         let (b_sz, seq_len, _hidden) = x.dims3()?;
 
@@ -64,15 +65,24 @@ impl Attention {
         let q: Tensor = q
             .reshape((b_sz, seq_len, self.num_heads, self.head_dim))?
             .transpose(1, 2)?;
-        let k: Tensor = k
+        let mut k: Tensor = k
             .reshape((b_sz, seq_len, self.num_kv_heads, self.head_dim))?
             .transpose(1, 2)?;
-        let v: Tensor = v
+        let mut v: Tensor = v
             .reshape((b_sz, seq_len, self.num_kv_heads, self.head_dim))?
             .transpose(1, 2)?;
 
         let q: Tensor = rope.forward(&q, seqlen_offset)?;
-        let k: Tensor = rope.forward(&k, seqlen_offset)?;
+        k = rope.forward(&k, seqlen_offset)?;
+
+        // KV Cache Implementation
+        if let Some((prev_k, prev_v)) = cache.take() {
+            k = Tensor::cat(&[&prev_k, &k], 2)?;
+            v = Tensor::cat(&[&prev_v, &v], 2)?;
+            *cache = Some((k.clone(), v.clone()));
+        } else {
+            *cache = Some((k.clone(), v.clone()));
+        }
 
         let k: Tensor = self.repeat_kv(k)?;
         let v: Tensor = self.repeat_kv(v)?;
