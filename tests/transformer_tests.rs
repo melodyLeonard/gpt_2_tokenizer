@@ -30,7 +30,7 @@ fn test_transformer_shapes() -> candle_core::Result<()> {
         &device,
     )?;
     
-    let logits = model.forward(&input_ids, 0)?;
+    let logits = model.forward(&input_ids, 0, None)?;
     
     // Check resulting logits shape: (batch_size, seq_len, vocab_size)
     assert_eq!(logits.dims3()?, (2, 10, config.vocab_size));
