@@ -14,14 +14,25 @@ fn main() -> candle_core::Result<()> {
     let file_path = "shakespeare.txt";
     
     println!("------- Phase 1: Loading Dataset -------");
-    let training_data = match fs::read_to_string(file_path) {
+    let mut training_data = match fs::read_to_string(file_path) {
         Ok(data) => data,
         Err(_) => {
             println!("Could not load {}. Please ensure it is downloaded.", file_path);
             return Ok(());
         }
     };
-    println!("Loaded {} bytes of text.", training_data.len());
+
+    // I clean the Gutenberg headers and footers from the dataset here.
+    if let Some(start_idx) = training_data.find("*** START OF THE PROJECT GUTENBERG EBOOK") {
+        if let Some(end_of_line_idx) = training_data[start_idx..].find("***\n") {
+            training_data = training_data[start_idx + end_of_line_idx + 4..].to_string();
+        }
+    }
+    if let Some(end_idx) = training_data.find("*** END OF THE PROJECT GUTENBERG EBOOK") {
+        training_data = training_data[..end_idx].to_string();
+    }
+    
+    println!("Loaded {} bytes of clean Shakespeare text.", training_data.len());
 
     let mut tokenizer = BPETokenizer::new();
     let target_vocab_size = 5000;
