@@ -14,7 +14,7 @@ pub fn generate(
         let input_tensor = Tensor::from_vec(generated.clone(), (1, generated.len()), device)?;
         let logits = model.forward(&input_tensor, 0)?;
         
-        // I extract the logits for the last token in the sequence
+        // Extract the logits for the last token in the sequence
         let (_b_sz, seq_len, _vocab_size) = logits.dims3()?;
         let next_token_logits = logits.narrow(1, seq_len - 1, 1)?.squeeze(1)?.squeeze(0)?;
         
@@ -27,7 +27,7 @@ pub fn generate(
 
 fn sample(logits: &Tensor, temperature: f64) -> Result<u32> {
     if temperature <= 0.0 {
-        // I use greedy argmax here
+        // Use greedy argmax here
         let next_token = logits.argmax(candle_core::D::Minus1)?.to_scalar::<u32>()?;
         return Ok(next_token);
     }
@@ -35,7 +35,7 @@ fn sample(logits: &Tensor, temperature: f64) -> Result<u32> {
     let prs = candle_nn::ops::softmax(&(logits / temperature)?, candle_core::D::Minus1)?;
     let prs_vec = prs.to_vec1::<f32>()?;
     
-    // I perform simple multinomial sampling based on the temperature distribution
+    // Perform simple multinomial sampling based on the temperature distribution
     let mut rng = rand::rng();
     let r: f32 = rng.random();
     let mut cdf = 0.0;

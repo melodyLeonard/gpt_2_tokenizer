@@ -22,7 +22,7 @@ fn main() -> candle_core::Result<()> {
         }
     };
 
-    // I clean the Gutenberg headers and footers from the dataset here.
+    // Clean the Gutenberg headers and footers from the dataset here.
     if let Some(start_idx) = training_data.find("*** START OF THE PROJECT GUTENBERG EBOOK") {
         if let Some(end_of_line_idx) = training_data[start_idx..].find("***\n") {
             training_data = training_data[start_idx + end_of_line_idx + 4..].to_string();
@@ -59,7 +59,7 @@ fn main() -> candle_core::Result<()> {
 
     let mut varmap = VarMap::new();
     
-    // I attempt to load existing weights to resume training or start chatting
+    // Attempt to load existing weights to resume training or start chatting
     if std::path::Path::new("shakespeare_model.safetensors").exists() {
         println!("Found existing model weights, loading them...");
         varmap.load("shakespeare_model.safetensors").ok();
@@ -68,7 +68,7 @@ fn main() -> candle_core::Result<()> {
     let vb = VarBuilder::from_varmap(&varmap, DType::F32, &device);
     let model = GPTModel::new(&config, vb)?;
 
-    // I train for 5000 epochs to learn grammar
+    // Train for 5000 epochs to learn grammar
     let epochs = 5000;
     let batch_size = 32;
     train_loop(&model, &mut varmap, &dataset, epochs, batch_size, &device)?;
