@@ -29,9 +29,7 @@ pub fn run_pre_training(
     dataset: &Dataset,
     device: &Device,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let epochs = 2000; // Reduced epochs because the dataset is now larger
-    let batch_size = 32;
-    crate::transformer::train::train_loop(model, varmap, dataset, epochs, batch_size, device)?;
+    crate::transformer::train::train_loop(model, varmap, dataset, crate::constants::PRETRAIN_EPOCHS, crate::constants::PRETRAIN_BATCH_SIZE, device)?;
     println!("Transformer pre-training complete.");
     Ok(())
 }

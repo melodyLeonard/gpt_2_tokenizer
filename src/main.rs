@@ -12,8 +12,8 @@ use transformer::{
 };
 use pipeline::{data, chat::interactive_chat};
 
-const SFT_EPOCHS: usize = 1000;
-const SFT_BATCH_SIZE: usize = 4;
+pub mod constants;
+use constants::*;
 
 #[macro_use]
 mod macros;
@@ -39,8 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Total tokens in corpus: {}", all_tokens.len());
     
     let device = Device::new_metal(0).unwrap_or(Device::Cpu);
-    let seq_len = 256;
-    let dataset = Dataset::new(all_tokens, seq_len);
+    let dataset = Dataset::new(all_tokens, SEQ_LEN);
 
     let mut varmap = VarMap::new();
     let vb = VarBuilder::from_varmap(&varmap, DType::F32, &device);
@@ -55,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     phase_print!("Phase 3: Supervised Fine-Tuning (SFT)");
     
     if should_train_sft {
-        utils::run_sft_training(&model, &mut varmap, &tokenizer, seq_len, SFT_EPOCHS, SFT_BATCH_SIZE, &device)?;
+        utils::run_sft_training(&model, &mut varmap, &tokenizer, SEQ_LEN, SFT_EPOCHS, SFT_BATCH_SIZE, &device)?;
     }
 
     // Call interactive chat from pipeline module
