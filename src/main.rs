@@ -1,6 +1,7 @@
 mod tokenizer;
 pub mod transformer;
 pub mod pipeline;
+pub mod thirdparty;
 mod utils;
 
 use tokenizer::BPETokenizer;

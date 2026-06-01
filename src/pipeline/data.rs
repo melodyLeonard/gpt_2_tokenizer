@@ -30,8 +30,7 @@ pub fn get_shakespeare() -> Result<String, Box<dyn std::error::Error>> {
 
 pub fn get_wikitext() -> Result<String, Box<dyn std::error::Error>> {
     let wikitext_path = "wikitext-2.txt";
-    let wikitext_url = "https://raw.githubusercontent.com/pytorch/examples/master/word_language_model/data/wikitext-2/train.txt";
-    download_file(wikitext_url, wikitext_path)?;
+    download_file(crate::thirdparty::api::WIKITEXT_URL, wikitext_path)?;
     
     let wikitext = fs::read_to_string(wikitext_path).unwrap_or_default();
     Ok(wikitext)
@@ -59,8 +58,7 @@ pub fn prepare_sft_data() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    let alpaca_url = "https://raw.githubusercontent.com/tatsu-lab/stanford_alpaca/main/alpaca_data.json";
-    download_file(alpaca_url, alpaca_path)?;
+    download_file(crate::thirdparty::api::ALPACA_URL, alpaca_path)?;
 
     let alpaca_content = fs::read_to_string(alpaca_path)?;
     let alpaca_json: serde_json::Value = serde_json::from_str(&alpaca_content)?;
