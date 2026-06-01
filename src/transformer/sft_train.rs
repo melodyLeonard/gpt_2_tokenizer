@@ -4,7 +4,7 @@ use crate::transformer::sft_dataset::SFTDataset;
 
 // Calculate the cosine annealing learning rate with warmup
 fn get_lr(epoch: usize, total_epochs: usize) -> f64 {
-    let max_lr = 0.0001; // SFT uses a much smaller learning rate than pre-training
+    let max_lr = 0.001; // Increased learning rate to force the model to adopt the new persona
     let min_lr = 0.00001;
     let warmup_epochs = 50;
     
