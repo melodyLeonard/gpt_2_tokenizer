@@ -65,8 +65,8 @@ pub fn prepare_sft_data() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut subset = Vec::new();
     if let Some(arr) = alpaca_json.as_array() {
-        // Take a subset of 2000 examples
-        for item in arr.iter().take(2000) {
+        // Take a subset of ALPACA_SUBSET_SIZE examples
+        for item in arr.iter().take(crate::constants::ALPACA_SUBSET_SIZE) {
             let instruction = item.get("instruction").and_then(|v| v.as_str()).unwrap_or("");
             let input = item.get("input").and_then(|v| v.as_str()).unwrap_or("");
             let output = item.get("output").and_then(|v| v.as_str()).unwrap_or("");

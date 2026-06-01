@@ -37,8 +37,8 @@ pub fn interactive_chat(model: &GPTModel, tokenizer: &BPETokenizer, device: &Dev
         input_tokens.push(asst_token);
         
         let start_gen = Instant::now();
-        // Lower temperature to 0.1 for greedy but slightly varied decoding, max_tokens 200
-        let generated_tokens = generate(model, &input_tokens, 200, 0.1, Some(end_token), device)?;
+        // Lower temperature to CHAT_TEMPERATURE for greedy but slightly varied decoding, max_tokens CHAT_MAX_TOKENS
+        let generated_tokens = generate(model, &input_tokens, crate::constants::CHAT_MAX_TOKENS, crate::constants::CHAT_TEMPERATURE, Some(end_token), device)?;
         let gen_duration = start_gen.elapsed();
         
         // Slice off the input prompt to only decode the generated response
