@@ -117,11 +117,14 @@ fn main() -> candle_core::Result<()> {
         let formatted_input = format!("<|user|>{}<|end|><|assistant|>", input);
         let input_tokens = tokenizer.encode(&formatted_input);
         
+        let end_token = tokenizer.encode("<|end|>")[0];
+        
         let start_gen = Instant::now();
-        let generated_tokens = generate(&model, &input_tokens, 30, 0.8, &device)?;
+        let generated_tokens = generate(&model, &input_tokens, 50, 0.1, Some(end_token), &device)?;
         let gen_duration = start_gen.elapsed();
         
-        let output_text = tokenizer.decode(&generated_tokens);
+        // Slice off the input prompt to only decode the generated response
+        let output_text = tokenizer.decode(&generated_tokens[input_tokens.len()..]);
         
         println!("Shakespeare: {}", output_text);
         println!("(Generated in {:.2?})\n", gen_duration);

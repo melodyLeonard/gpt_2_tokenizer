@@ -6,6 +6,7 @@ pub fn generate(
     prompt_tokens: &[u32],
     max_tokens: usize,
     temperature: f64,
+    stop_token: Option<u32>,
     device: &Device,
 ) -> Result<Vec<u32>> {
     let mut generated = prompt_tokens.to_vec();
@@ -24,6 +25,10 @@ pub fn generate(
     let (_b_sz, seq_len, _vocab_size) = logits.dims3()?;
     let mut next_token_logits = logits.narrow(1, seq_len - 1, 1)?.squeeze(1)?.squeeze(0)?;
     let mut next_token = sample(&next_token_logits, temperature)?;
+    
+    if Some(next_token) == stop_token {
+        return Ok(generated);
+    }
     generated.push(next_token);
     
     // 2. Generation loop: Only feed the single newest token and pass seqlen_offset.
@@ -33,6 +38,10 @@ pub fn generate(
         
         next_token_logits = logits.squeeze(1)?.squeeze(0)?;
         next_token = sample(&next_token_logits, temperature)?;
+        
+        if Some(next_token) == stop_token {
+            break;
+        }
         generated.push(next_token);
     }
     
