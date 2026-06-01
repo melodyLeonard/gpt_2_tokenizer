@@ -19,11 +19,8 @@ use pipeline::{data, chat::interactive_chat};
 const SFT_EPOCHS: usize = 1000;
 const SFT_BATCH_SIZE: usize = 4;
 
-macro_rules! phase_print {
-    ($($arg:tt)*) => {
-        println!("\n------- {} -------", format_args!($($arg)*));
-    };
-}
+#[macro_use]
+mod macros;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config_data = std::fs::read_to_string("config.json").expect("Failed to read config.json");
