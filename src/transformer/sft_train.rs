@@ -1,5 +1,5 @@
 use candle_core::{Device, Result};
-use candle_nn::{loss, optim::AdamW, Optimizer, VarMap};
+use candle_nn::{optim::AdamW, Optimizer, VarMap};
 use crate::transformer::sft_dataset::SFTDataset;
 
 // Calculate the cosine annealing learning rate with warmup
