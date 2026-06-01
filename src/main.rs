@@ -66,31 +66,42 @@ fn main() -> candle_core::Result<()> {
     config.max_seq_len = 512;
 
     let mut varmap = VarMap::new();
-    
-    // Attempt to load existing weights to resume training or start chatting
-    if std::path::Path::new("shakespeare_model.safetensors").exists() {
-        println!("Found existing model weights, loading them...");
-        varmap.load("shakespeare_model.safetensors").ok();
-    }
-    
     let vb = VarBuilder::from_varmap(&varmap, DType::F32, &device);
     let model = GPTModel::new(&config, vb)?;
 
-    // Train for 5000 epochs to learn grammar
-    let epochs = 5000;
-    let batch_size = 32;
-    train_loop(&model, &mut varmap, &dataset, epochs, batch_size, &device)?;
-    println!("Transformer pre-training complete.");
+    let mut should_train_pre = true;
+    if std::path::Path::new("shakespeare_model.safetensors").exists() {
+        println!("Found existing pre-trained weights, loading them and skipping pre-training...");
+        varmap.load("shakespeare_model.safetensors").expect("Failed to load weights");
+        should_train_pre = false;
+    }
+    
+    if should_train_pre {
+        // Train for 5000 epochs to learn grammar
+        let epochs = 5000;
+        let batch_size = 32;
+        train_loop(&model, &mut varmap, &dataset, epochs, batch_size, &device)?;
+        println!("Transformer pre-training complete.");
+    }
 
     println!("\n------- Phase 3: Supervised Fine-Tuning (SFT) -------");
-    if std::path::Path::new("sft_data.json").exists() {
-        let sft_dataset = SFTDataset::new("sft_data.json", &tokenizer, seq_len);
-        let sft_epochs = 1000;
-        let sft_batch_size = 4;
-        sft_train_loop(&model, &mut varmap, &sft_dataset, sft_epochs, sft_batch_size, &device)?;
-        println!("SFT complete.");
-    } else {
-        println!("sft_data.json not found, skipping SFT phase.");
+    let mut should_train_sft = true;
+    if std::path::Path::new("sft_model.safetensors").exists() {
+        println!("Found existing SFT weights, loading them and skipping SFT...");
+        varmap.load("sft_model.safetensors").expect("Failed to load SFT weights");
+        should_train_sft = false;
+    }
+
+    if should_train_sft {
+        if std::path::Path::new("sft_data.json").exists() {
+            let sft_dataset = SFTDataset::new("sft_data.json", &tokenizer, seq_len);
+            let sft_epochs = 1000;
+            let sft_batch_size = 4;
+            sft_train_loop(&model, &mut varmap, &sft_dataset, sft_epochs, sft_batch_size, &device)?;
+            println!("SFT complete.");
+        } else {
+            println!("sft_data.json not found, skipping SFT phase.");
+        }
     }
 
     println!("\n------- Phase 4: Interactive Assistant Chat -------");
