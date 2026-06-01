@@ -76,7 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if should_train_sft {
         if Path::new("sft_data.json").exists() {
             let sft_dataset = SFTDataset::new("sft_data.json", &tokenizer, seq_len);
-            let sft_epochs = 100; // Reduced because Alpaca subset is 2000 rows
+            let sft_epochs = 1000; // Increased to 1000 so the model learns the new data format properly
             let sft_batch_size = 4;
             sft_train_loop(&model, &mut varmap, &sft_dataset, sft_epochs, sft_batch_size, &device)?;
             println!("SFT complete.");
