@@ -126,13 +126,17 @@ fn main() -> candle_core::Result<()> {
             continue;
         }
 
-        let formatted_input = format!("<|user|>{}<|end|><|assistant|>", input);
-        let input_tokens = tokenizer.encode(&formatted_input);
-        
+        let user_token = tokenizer.encode("<|user|>")[0];
+        let asst_token = tokenizer.encode("<|assistant|>")[0];
         let end_token = tokenizer.encode("<|end|>")[0];
         
+        let mut input_tokens = vec![user_token];
+        input_tokens.extend(tokenizer.encode(input));
+        input_tokens.push(end_token);
+        input_tokens.push(asst_token);
+        
         let start_gen = Instant::now();
-        let generated_tokens = generate(&model, &input_tokens, 50, 0.1, Some(end_token), &device)?;
+        let generated_tokens = generate(&model, &input_tokens, 200, 0.1, Some(end_token), &device)?;
         let gen_duration = start_gen.elapsed();
         
         // Slice off the input prompt to only decode the generated response

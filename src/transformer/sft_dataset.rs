@@ -25,20 +25,35 @@ impl SFTDataset {
         let mut all_target_ids = Vec::new();
         let mut all_loss_masks = Vec::new();
 
+        let user_token = tokenizer.encode("<|user|>")[0];
+        let asst_token = tokenizer.encode("<|assistant|>")[0];
         let end_token = tokenizer.encode("<|end|>")[0];
 
         for pair in pairs {
-            let prompt_str = format!("<|user|>{}<|end|><|assistant|>", pair.instruction);
-            let response_str = format!("{}<|end|>", pair.response);
+            let mut sequence = Vec::new();
+            let mut mask = Vec::new();
 
-            let prompt_tokens = tokenizer.encode(&prompt_str);
-            let response_tokens = tokenizer.encode(&response_str);
+            // <|user|> Instruction <|end|> <|assistant|>
+            sequence.push(user_token);
+            mask.push(0.0f32);
 
-            let mut sequence = prompt_tokens.clone();
+            let instruction_tokens = tokenizer.encode(&pair.instruction);
+            sequence.extend(&instruction_tokens);
+            mask.extend(vec![0.0f32; instruction_tokens.len()]);
+
+            sequence.push(end_token);
+            mask.push(0.0f32);
+
+            sequence.push(asst_token);
+            mask.push(0.0f32);
+
+            // Response <|end|>
+            let response_tokens = tokenizer.encode(&pair.response);
             sequence.extend(&response_tokens);
-
-            let mut mask = vec![0.0f32; prompt_tokens.len()];
             mask.extend(vec![1.0f32; response_tokens.len()]);
+
+            sequence.push(end_token);
+            mask.push(1.0f32);
 
             // Pad or truncate
             if sequence.len() > seq_len + 1 {
