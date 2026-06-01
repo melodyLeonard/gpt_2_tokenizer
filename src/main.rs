@@ -44,7 +44,8 @@ fn main() -> candle_core::Result<()> {
     let mut tokenizer = BPETokenizer::new();
     let target_vocab_size = 5000;
     println!("------- Training Tokenizer (Vocab Size: {}) -------", target_vocab_size);
-    tokenizer.train(&training_data, target_vocab_size);
+    // Reserve the last 3 slots for our special tokens so they fit perfectly within the 5000 limit
+    tokenizer.train(&training_data, target_vocab_size - 3);
     tokenizer.register_special_tokens(&["<|user|>", "<|assistant|>", "<|end|>"]);
     println!("Tokenizer training complete.");
 
