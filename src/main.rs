@@ -3,15 +3,11 @@ pub mod transformer;
 pub mod pipeline;
 mod utils;
 
-use std::path::Path;
 use tokenizer::BPETokenizer;
 use candle_core::{DType, Device};
 use candle_nn::{VarBuilder, VarMap};
 use transformer::{
-    sft_dataset::SFTDataset,
-    sft_train::sft_train_loop,
     train::Dataset,
-    train::train_loop,
     Config, GPTModel,
 };
 use pipeline::{data, chat::interactive_chat};
@@ -53,22 +49,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (should_train_pre, should_train_sft) = utils::check_model_exist(&mut varmap);
     
     if should_train_pre {
-        let epochs = 2000; // Reduced epochs because the dataset is now larger
-        let batch_size = 32;
-        train_loop(&model, &mut varmap, &dataset, epochs, batch_size, &device)?;
-        println!("Transformer pre-training complete.");
+        utils::run_pre_training(&model, &mut varmap, &dataset, &device)?;
     }
 
     phase_print!("Phase 3: Supervised Fine-Tuning (SFT)");
     
     if should_train_sft {
-        if Path::new("sft_data.json").exists() {
-            let sft_dataset = SFTDataset::new("sft_data.json", &tokenizer, seq_len);
-            sft_train_loop(&model, &mut varmap, &sft_dataset, SFT_EPOCHS, SFT_BATCH_SIZE, &device)?;
-            println!("SFT complete.");
-        } else {
-            println!("sft_data.json not found, skipping SFT phase.");
-        }
+        utils::run_sft_training(&model, &mut varmap, &tokenizer, seq_len, SFT_EPOCHS, SFT_BATCH_SIZE, &device)?;
     }
 
     // Call interactive chat from pipeline module
